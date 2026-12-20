@@ -53,7 +53,7 @@ details{margin-top:10px}summary{cursor:pointer;font-weight:700;min-height:44px;d
 <section>
 <h2>1. Gemini API 키</h2>
 <label class="t" for="key">API 키</label>
-<input type="password" id="key" placeholder="AIza로 시작하는 키를 붙여 넣으세요" autocomplete="off">
+<input type="password" id="key" placeholder="AI 스튜디오에서 복사한 키를 붙여 넣으세요" autocomplete="off">
 <div class="row">
 <label style="display:flex;gap:8px;align-items:center;min-height:44px"><input type="checkbox" id="remember" style="width:20px;height:20px"> 이 브라우저에 기억하기</label>
 </div>
@@ -141,7 +141,8 @@ const SET=[
 
 // 키 기억
 try{const k=localStorage.getItem('gemKey');if(k){$('key').value=k;$('remember').checked=true}}catch(e){}
-const saveKey=()=>{try{$('remember').checked&&$('key').value?localStorage.setItem('gemKey',$('key').value.trim()):localStorage.removeItem('gemKey')}catch(e){}};
+const cleanKey=()=>$('key').value.replace(/[\s\u200B-\u200D\uFEFF]/g,'');
+const saveKey=()=>{try{$('remember').checked&&$('key').value?localStorage.setItem('gemKey',cleanKey()):localStorage.removeItem('gemKey')}catch(e){}};
 $('remember').onchange=saveKey;$('key').onchange=saveKey;
 
 let photo=null,photoMime='image/jpeg',base=null;
@@ -173,13 +174,14 @@ $('pick').onchange=async e=>{
 };
 
 async function gen(prompt,b64,mime){
-  const key=$('key').value.trim();if(!key)throw new Error('먼저 1번에 API 키를 넣어 주세요.');
+  const key=cleanKey();if(!key)throw new Error('먼저 1번에 API 키를 넣어 주세요.');
   const body={contents:[{role:'user',parts:[{inline_data:{mime_type:mime,data:b64}},{text:prompt}]}],
     generationConfig:{responseModalities:['IMAGE'],imageConfig:{aspectRatio:'1:1'}}};
   const r=await fetch(API+$('model').value+':generateContent',{method:'POST',headers:{'content-type':'application/json','x-goog-api-key':key},body:JSON.stringify(body)});
   const j=await r.json().catch(()=>({}));
   if(!r.ok){const m=j.error?.message||r.status;
-    if(r.status===400&&/API key/i.test(m))throw new Error('API 키가 올바르지 않아요. 다시 확인해 주세요.');
+    if(/prepayment|credits are depleted|billing/i.test(m))throw new Error('Gemini 계정의 충전 잔액(크레딧)이 다 떨어졌어요. 키는 정상이에요. AI 스튜디오의 결제(Billing) 화면에서 충전한 뒤 다시 눌러 주세요. (구글 원문: '+m+')');
+    if(r.status===400&&/API key/i.test(m))throw new Error('API 키를 구글이 받아 주지 않았어요. AI 스튜디오에서 키를 다시 복사해 붙여 넣어 주세요. (구글 원문: '+m+')');
     if(r.status===429)throw new Error('요청 한도에 걸렸어요. 잠시 뒤 다시 눌러 주세요. (무료 키는 이미지 생성 한도가 낮거나 없을 수 있어요)');
     if(r.status===403)throw new Error('이 키로는 이 모델을 쓸 수 없어요. 결제 설정이나 다른 모델을 확인해 주세요. ('+m+')');
     if(r.status===404)throw new Error('이 모델을 찾지 못했어요. 다른 모델을 골라 보세요.');
