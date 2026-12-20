@@ -123,7 +123,18 @@ details{margin-top:10px}summary{cursor:pointer;font-weight:700;min-height:44px;d
 <div class="lib" id="lib"></div>
 <p class="note" id="libNote">아직 저장된 이모티콘이 없어요.</p>
 </section>
-<section>
+<section id="androidGuide" hidden>
+<h2>카톡에서 키보드로 바로 쓰기</h2>
+<p style="margin:0">만든 이모티콘은 '내 이모티콘 키보드'에 자동으로 들어가요. 카톡 입력창에서 키보드를 바꾸고 누르면 바로 보내져요.</p>
+<ol>
+<li><b>키보드 켜기</b>를 눌러 '내 이모티콘 키보드'를 켜요. (처음 한 번만)</li>
+<li>카톡 채팅방 입력창을 누르고, 키보드 아래쪽의 <b>키보드 바꾸기 버튼(⌨)</b>이나 아래 <b>키보드 고르기</b>로 '내 이모티콘 키보드'를 골라요.</li>
+<li>이모티콘을 누르면 보내져요. 다시 글자를 치려면 위의 <b>ABC 키보드</b>를 눌러요.</li>
+</ol>
+<div class="row"><button class="pri" id="kbOn">키보드 켜기</button><button id="kbPick">키보드 고르기</button></div>
+<p class="note" id="kbState"></p>
+</section>
+<section id="iosGuide">
 <h2>카톡에서 키보드로 바로 쓰기 (아이폰)</h2>
 <p style="margin:0">아이폰 스티커로 한 번 등록해 두면, 카톡 입력창의 이모지 키보드에서 눌러서 보낼 수 있어요. (iOS 17 이상)</p>
 <ol>
@@ -314,12 +325,15 @@ async function toPng(el,max=512){
   c.width=Math.round(w*k);c.height=Math.round(h*k);c.getContext('2d').drawImage(el,0,0,c.width,c.height);
   return new Promise(r=>c.toBlob(r,'image/png'));
 }
-async function store(el,name){try{const blob=await toPng(el);await tx('readwrite',st=>st.add({name,blob,at:Date.now()}));drawLib()}catch(e){console.error(e)}}
+const APP=window.AndroidApp;
+const blobB64=b=>new Promise(r=>{const f=new FileReader();f.onload=()=>r(f.result.split(',')[1]);f.readAsDataURL(b)});
+async function store(el,name){try{const blob=await toPng(el);const id=await tx('readwrite',st=>st.add({name,blob,at:Date.now()}));if(APP)APP.saveSticker(String(id),await blobB64(blob));drawLib()}catch(e){console.error(e)}}
 const libUrls=[];
 async function drawLib(){
   let rows=[];try{rows=await tx('readonly',st=>st.getAll())||[]}catch(e){}
   libUrls.splice(0).forEach(URL.revokeObjectURL);rows.reverse();
   $('lib').innerHTML='';$('libNote').textContent=rows.length?`${rows.length}개 저장돼 있어요. 누르면 보내거나 저장할 수 있어요.`:'아직 저장된 이모티콘이 없어요.';
+  if(APP)for(const r of rows)if(!APP.hasSticker(String(r.id)))APP.saveSticker(String(r.id),await blobB64(r.blob));
   for(const r of rows){const u=URL.createObjectURL(r.blob);libUrls.push(u);const b=document.createElement('button'),i=new Image();i.src=u;i.alt=r.name;b.append(i);b.onclick=()=>openSheet(r.blob,r.name,r.id);$('lib').append(b)}
 }
 // 보내기 시트
@@ -327,23 +341,29 @@ let cur=null;
 async function openSheet(src,name,id){
   const blob=src instanceof Blob?src:await toPng(src,1024);cur={blob,name,id,file:new File([blob],`${name||'이모티콘'}.png`,{type:'image/png'})};
   $('sheetImg').src=URL.createObjectURL(blob);$('shDel').hidden=id==null;$('shMsg').textContent='';
-  const canShare=!!navigator.canShare?.({files:[cur.file]});$('shShare').hidden=!canShare;$('shSave').textContent=canShare?'사진에 저장':'파일로 저장';
+  const canShare=APP?true:!!navigator.canShare?.({files:[cur.file]});$('shShare').hidden=!canShare;$('shSave').textContent=canShare?'사진에 저장':'파일로 저장';
   $('sheet').showModal();
 }
 async function share(){try{await navigator.share({files:[cur.file]})}catch(e){if(e.name!=='AbortError')$('shMsg').textContent='공유하지 못했어요. 복사나 저장을 써 보세요.'}}
-$('shShare').onclick=()=>{$('shMsg').textContent='공유 목록에서 카카오톡을 고르고 채팅방을 선택하세요.';share()};
-$('shSave').onclick=()=>{
+$('shShare').onclick=async()=>{if(APP){APP.share(cur.name||'emoticon',await blobB64(cur.blob));return}$('shMsg').textContent='공유 목록에서 카카오톡을 고르고 채팅방을 선택하세요.';share()};
+$('shSave').onclick=async()=>{if(APP){APP.saveToGallery(cur.name||'emoticon',await blobB64(cur.blob));return}
   if(navigator.canShare?.({files:[cur.file]})){$('shMsg').textContent="공유 목록에서 '이미지 저장'을 누르면 사진 앱에 저장돼요.";share();return}
   const a=document.createElement('a');a.href=URL.createObjectURL(cur.blob);a.download=cur.file.name;document.body.append(a);a.click();a.remove();
 };
-$('shCopy').onclick=async()=>{
+$('shCopy').onclick=async()=>{if(APP){APP.copy(cur.name||'emoticon',await blobB64(cur.blob));return}
   try{await navigator.clipboard.write([new ClipboardItem({'image/png':cur.blob})]);$('shMsg').textContent='복사했어요. 카톡 입력창을 길게 눌러 붙여넣기 하세요.'}
   catch(e){$('shMsg').textContent='이 브라우저에서는 이미지 복사가 안 돼요. 보내기를 써 주세요.'}
 };
-$('shDel').onclick=async()=>{if(cur?.id==null)return;await tx('readwrite',st=>st.delete(cur.id));$('sheet').close();drawLib()};
+$('shDel').onclick=async()=>{if(cur?.id==null)return;await tx('readwrite',st=>st.delete(cur.id));if(APP)APP.deleteSticker(String(cur.id));$('sheet').close();drawLib()};
 $('shClose').onclick=()=>$('sheet').close();
 $('sheet').addEventListener('click',e=>{if(e.target===$('sheet'))$('sheet').close()});
 drawLib();
+if(APP){
+  $('androidGuide').hidden=false;$('iosGuide').hidden=true;
+  const kb=()=>{const on=APP.isKeyboardEnabled();$('kbState').textContent=on?'키보드가 켜져 있어요.':'아직 키보드가 꺼져 있어요.';$('kbOn').textContent=on?'키보드 설정 열기':'키보드 켜기'};
+  $('kbOn').onclick=()=>APP.openKeyboardSettings();$('kbPick').onclick=()=>APP.showKeyboardPicker();
+  kb();document.addEventListener('visibilitychange',()=>{if(!document.hidden)kb()});
+}
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 
 drawGrid();
