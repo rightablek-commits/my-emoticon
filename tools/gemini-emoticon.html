@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI 이모티콘 생성기</title>
+<link href="https://fonts.googleapis.com/css2?family=Jua&family=Gothic+A1:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffd93b,#2a2205);--card:light-dark(#fff,#1d1a10);--ink:light-dark(#1d1a10,#fff6d0);--soft:light-dark(#6b5f2c,#c9bd8a);--acc:light-dark(#ff4f6d,#ff6f88);--line:light-dark(#efe3a8,#3c3418)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Gothic A1",system-ui,sans-serif}
+h1,h2{font-family:Jua,"Gothic A1",sans-serif;font-weight:400}
+header,main{max-width:1100px;margin:auto;padding:20px max(4vw,16px) 0}
+h1{font-size:clamp(30px,5vw,44px);line-height:1.05;margin:0}
+header p{margin:6px 0 0;color:var(--soft)}
+main{display:grid;gap:20px;padding-bottom:40px}
+section{background:var(--card);border-radius:24px;padding:20px}
+h2{font-size:24px;margin:0 0 12px;line-height:1.1}
+label.t{display:block;font-weight:700;margin:14px 0 6px;font-size:15px}
+input[type=password],input[type=text],select,textarea{font:inherit;font-size:16px;min-height:44px;width:100%;padding:8px 12px;border-radius:12px;border:2px solid var(--line);background:var(--card);color:var(--ink)}
+textarea{min-height:80px;resize:vertical}
+button,.file{font:inherit;font-size:16px;min-height:44px;padding:0 18px;border-radius:999px;border:2px solid var(--ink);background:var(--card);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;gap:6px;text-decoration:none}
+button:disabled{opacity:.5;cursor:wait}
+.pri{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:700}
+.file input{position:absolute;opacity:0;width:1px;height:1px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}
+.note{font-size:13px;color:var(--soft);margin:8px 0 0}
+.status{margin:12px 0 0;font-size:15px;min-height:1.5em}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px;align-items:start}
+@media(max-width:760px){.two{grid-template-columns:minmax(0,1fr)}}
+.pic{width:100%;aspect-ratio:1;border-radius:16px;background:repeating-conic-gradient(var(--line) 0 25%,transparent 0 50%) 0 0/20px 20px;display:grid;place-items:center;overflow:hidden}
+.pic img,.pic canvas{max-width:100%;max-height:100%;display:block}
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+@media(max-width:760px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.tile{border:2px solid var(--line);border-radius:16px;padding:8px;display:grid;gap:6px}
+.tile b{font-family:Jua,sans-serif;font-weight:400;font-size:18px}
+.tile .pic{font-size:14px;color:var(--soft);text-align:center;padding:8px}
+.tile .row{margin-top:0}
+.tile button,.tile a{min-height:40px;padding:0 12px;font-size:14px}
+details{margin-top:10px}summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center}
+[hidden]{display:none!important}
+@keyframes spin{to{transform:rotate(360deg)}}
+.spin{width:28px;height:28px;border:4px solid var(--line);border-top-color:var(--acc);border-radius:50%;animation:spin 1s linear infinite;margin:auto}
+@media(prefers-reduced-motion:reduce){.spin{animation:none}}
+</style>
+</head>
+<body>
+<header>
+<h1>AI 이모티콘 생성기</h1>
+<p>내 사진 한 장으로, 나를 닮은 캐릭터와 과장 표정 8종을 Gemini가 그려 줘요.</p>
+</header>
+<main>
+<section>
+<h2>1. Gemini API 키</h2>
+<label class="t" for="key">API 키</label>
+<input type="password" id="key" placeholder="AIza로 시작하는 키를 붙여 넣으세요" autocomplete="off">
+<div class="row">
+<label style="display:flex;gap:8px;align-items:center;min-height:44px"><input type="checkbox" id="remember" style="width:20px;height:20px"> 이 브라우저에 기억하기</label>
+</div>
+<label class="t" for="eyes">눈 크기</label>
+<select id="eyes"><option value="huge" selected>아주 크게 (추천)</option><option value="big">크게</option></select>
+<label style="display:flex;gap:8px;align-items:center;min-height:44px;margin-top:8px"><input type="checkbox" id="fix" checked style="width:20px;height:20px"> 캐릭터가 나오면 주름 지우고 눈 키우기를 한 번 더 (1장 더 청구돼요)</label>
+<label class="t" for="model">모델</label>
+<select id="model">
+<option value="gemini-3.1-flash-image">gemini-3.1-flash-image (빠르고 저렴, 추천)</option>
+<option value="gemini-3-pro-image">gemini-3-pro-image (더 정교, 더 비쌈)</option>
+<option value="gemini-2.5-flash-image">gemini-2.5-flash-image (이전 모델)</option>
+</select>
+<p class="note">키는 <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a>에서 만들어요. 키는 이 파일 안에 저장되지 않고, 내 브라우저에서 Google로만 보내져요. 한 장에 약 0.03~0.15달러가 내 Google 계정에 청구될 수 있어요.</p>
+</section>
+
+<section class="two">
+<div>
+<h2>2. 내 사진</h2>
+<div class="pic" id="photoBox"><span class="note">얼굴이 크게 나온 정면 사진이 가장 잘 돼요</span></div>
+<div class="row"><label class="file pri">사진 고르기<input type="file" id="pick" accept="image/*"></label></div>
+</div>
+<div>
+<h2>3. 기준 캐릭터</h2>
+<div class="pic" id="baseBox"><span class="note">사진을 고른 뒤 아래 버튼을 눌러요</span></div>
+<div class="row">
+<button class="pri" id="baseBtn">캐릭터 만들기</button>
+<a class="file" id="baseDl" hidden>PNG 저장</a>
+</div>
+<details><summary>캐릭터 그림체 바꾸기</summary>
+<textarea id="stylePrompt"></textarea>
+<p class="note">바꾼 뒤 '캐릭터 만들기'를 다시 누르세요. 마음에 들 때까지 여러 번 눌러도 돼요.</p>
+</details>
+<p class="status" id="status" role="status"></p>
+</div>
+</section>
+
+<section>
+<h2>4. 과장 표정 세트</h2>
+<div class="row" style="margin-top:0">
+<button class="pri" id="setBtn" disabled>표정 8종 만들기</button>
+<button id="sheetBtn" disabled>한 장으로 모아 저장</button>
+<label style="display:flex;gap:8px;align-items:center;min-height:44px"><input type="checkbox" id="cutBg" checked style="width:20px;height:20px"> 흰 배경 지우고 스티커 테두리</label>
+</div>
+<div class="grid" id="grid" style="margin-top:14px"></div>
+<p class="note">각 표정의 '다시'를 누르면 그 표정만 새로 그려요. 표정 설명을 고쳐서 다시 그릴 수도 있어요.</p>
+</section>
+</main>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const API='https://generativelanguage.googleapis.com/v1beta/models/';
+const EYES={big:'눈은 얼굴 너비의 4분의 1쯤 되는 크고 동그란 눈. 검은 눈동자가 눈의 대부분을 채우고, 하얀 반짝이 하이라이트가 두 개씩 있음.',
+  huge:'눈은 얼굴 너비의 3분의 1쯤 되는 아주 크고 동그란 순정만화 눈. 검은 눈동자가 눈의 대부분을 채우고, 크고 작은 하얀 반짝이 하이라이트가 두 개씩 있음. 눈과 눈 사이는 눈 하나 너비만큼.'};
+const STYLE=`귀여운 한국 메신저 이모티콘 캐릭터 그림. 2~2.5등신으로 머리가 아주 크고 몸은 작음.
+굵고 깔끔한 검은 외곽선, 평면 채색, 그림자는 아주 약하게 한 단계만.
+얼굴은 아기처럼 통통하고 동그란 얼굴형, 피부는 한 가지 색으로 칠한 매끈한 면. 얼굴 안에는 눈, 눈썹, 점 같은 작은 코, 입, 볼터치만 있고 그 밖의 선은 하나도 없음.
+나이는 실제보다 훨씬 어려 보이는 귀여운 동안 캐릭터.
+배경은 아무것도 없는 순수한 흰색(#FFFFFF). 캐릭터 하나만, 가운데에, 머리부터 허리까지. 글자·말풍선·테두리·워터마크 없음.`;
+$('stylePrompt').value=STYLE;
+const eyeText=()=>EYES[$('eyes').value];
+const BASE=()=>`이 사진 속 사람을 이모티콘 캐릭터로 다시 그려 줘. 사진은 생김새 참고용일 뿐, 사진처럼 그리지 말고 완전히 만화 캐릭터로 새로 그려.
+반드시 닮게: 얼굴형, 헤어스타일과 머리색, 눈썹 모양, 안경 같은 소품, 피부톤, 옷 색을 유지해. 실제로 기른 수염이나 안경처럼 뚜렷한 특징만 살리고, 주름·잡티 같은 피부 디테일은 닮게 그리지 말고 빼.
+표정은 편안한 미소.
+${eyeText()}
+${$('stylePrompt').value}`;
+const EXPR=(d)=>`첨부한 캐릭터와 완전히 같은 캐릭터야(얼굴, 헤어, 옷, 색, 그림체 그대로).
+표정과 몸짓만 바꿔서 아주 과장되고 웃기게 그려 줘: ${d}.
+눈 크기와 모양은 첨부한 캐릭터처럼 크게 유지해(감거나 찡그리는 표정이 아니면). 표정을 지어도 얼굴에 주름선은 생기지 않는 매끈한 만화 얼굴.
+${$('stylePrompt').value}`;
+const FIX=()=>`첨부한 이모티콘 캐릭터를 그대로 두고 얼굴만 다듬어 줘.
+1) 얼굴의 주름선, 팔자주름, 눈가·눈밑 선, 이마 선, 피부 질감을 모두 지워서 피부를 한 가지 색의 매끈한 면으로 만들어.
+2) ${eyeText()} 지금 눈이 이보다 작으면 이만큼 키워.
+헤어, 옷, 색, 외곽선, 포즈, 배경(순수한 흰색)은 그대로.`;
+const SET=[
+ ['ㅋㅋㅋ','배꼽 빠지게 웃음: 눈은 꽉 감겨 초승달, 입은 얼굴 반만큼 크게 벌리고, 눈물 한 방울 찔끔, 몸을 젖히며 배를 잡음'],
+ ['고마워','두 손을 모으고 반짝이는 큰 눈, 볼 빨개짐, 머리 위에 작은 하트'],
+ ['깜짝','눈알이 튀어나올 듯 동그랗게, 동공은 아주 작게, 턱이 빠질 듯 입을 세로로 길게 벌림, 두 손으로 볼을 감쌈, 머리카락이 쭈뼛 섬, 식은땀'],
+ ['엉엉','눈물이 폭포처럼 양쪽으로 쏟아짐, 입은 물결 모양으로 크게 벌리고 콧물 살짝, 눈썹은 팔자'],
+ ['화이팅','주먹을 불끈 쥐고 들어 올림, 눈에 불꽃, 이를 드러낸 자신만만한 웃음, 땀 한 방울'],
+ ['사랑해','눈이 하트 모양, 두 팔로 머리 위에 큰 하트, 볼이 아주 빨갛게'],
+ ['심각','눈을 가늘게 뜨고 눈썹을 바짝 모아 내림, 입은 일자로 꾹 다묾, 얼굴 위쪽에 만화식 어두운 세로줄, 팔짱'],
+ ['굿밤','눈은 반쯤 감겨 축 처지고, 코에 콧물 풍선, 베개를 안고 있음, 입가에 침 살짝'],
+].map(([name,desc])=>({name,desc,raw:null,img:null,busy:false,err:''}));
+
+// 키 기억
+try{const k=localStorage.getItem('gemKey');if(k){$('key').value=k;$('remember').checked=true}}catch(e){}
+const saveKey=()=>{try{$('remember').checked&&$('key').value?localStorage.setItem('gemKey',$('key').value.trim()):localStorage.removeItem('gemKey')}catch(e){}};
+$('remember').onchange=saveKey;$('key').onchange=saveKey;
+
+let photo=null,photoMime='image/jpeg',base=null;
+const status=t=>$('status').textContent=t;
+const toB64=blob=>new Promise(r=>{const f=new FileReader();f.onload=()=>r(f.result.split(',')[1]);f.readAsDataURL(blob)});
+
+// 사진의 잔주름·질감을 줄이는 보정 (경계는 살리고 비슷한 색끼리 평균)
+function smoothSkin(c){
+  const x=c.getContext('2d'),W=c.width,H=c.height;
+  for(let pass=0;pass<2;pass++){
+    const src=x.getImageData(0,0,W,H),s=src.data,out=x.createImageData(W,H),o=out.data,r=4,T=26*26*3;
+    for(let y=0;y<H;y++)for(let xx=0;xx<W;xx++){
+      const i=(y*W+xx)*4,R0=s[i],G0=s[i+1],B0=s[i+2];let sr=0,sg=0,sb=0,n=0;
+      for(let dy=-r;dy<=r;dy+=2){const yy=y+dy;if(yy<0||yy>=H)continue;
+        for(let dx=-r;dx<=r;dx+=2){const x2=xx+dx;if(x2<0||x2>=W)continue;const j=(yy*W+x2)*4,a=s[j]-R0,b=s[j+1]-G0,cc=s[j+2]-B0;
+          if(a*a+b*b+cc*cc<T){sr+=s[j];sg+=s[j+1];sb+=s[j+2];n++}}}
+      o[i]=sr/n;o[i+1]=sg/n;o[i+2]=sb/n;o[i+3]=255}
+    x.putImageData(out,0,0)}
+}
+$('pick').onchange=async e=>{
+  const f=e.target.files[0];if(!f)return;
+  // 너무 큰 사진은 1280px로 줄여서 보냄
+  const img=await createImageBitmap(f),m=Math.min(1,640/Math.max(img.width,img.height));
+  const c=document.createElement('canvas');c.width=Math.round(img.width*m);c.height=Math.round(img.height*m);c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+  smoothSkin(c);
+  const blob=await new Promise(r=>c.toBlob(r,'image/jpeg',.92));photo=await toB64(blob);photoMime='image/jpeg';
+  $('photoBox').replaceChildren(Object.assign(document.createElement('img'),{src:URL.createObjectURL(blob),alt:'올린 사진'}));
+  status('사진을 골랐어요. 이제 캐릭터 만들기를 누르세요.');
+};
+
+async function gen(prompt,b64,mime){
+  const key=$('key').value.trim();if(!key)throw new Error('먼저 1번에 API 키를 넣어 주세요.');
+  const body={contents:[{role:'user',parts:[{inline_data:{mime_type:mime,data:b64}},{text:prompt}]}],
+    generationConfig:{responseModalities:['IMAGE'],imageConfig:{aspectRatio:'1:1'}}};
+  const r=await fetch(API+$('model').value+':generateContent',{method:'POST',headers:{'content-type':'application/json','x-goog-api-key':key},body:JSON.stringify(body)});
+  const j=await r.json().catch(()=>({}));
+  if(!r.ok){const m=j.error?.message||r.status;
+    if(r.status===400&&/API key/i.test(m))throw new Error('API 키가 올바르지 않아요. 다시 확인해 주세요.');
+    if(r.status===429)throw new Error('요청 한도에 걸렸어요. 잠시 뒤 다시 눌러 주세요. (무료 키는 이미지 생성 한도가 낮거나 없을 수 있어요)');
+    if(r.status===403)throw new Error('이 키로는 이 모델을 쓸 수 없어요. 결제 설정이나 다른 모델을 확인해 주세요. ('+m+')');
+    if(r.status===404)throw new Error('이 모델을 찾지 못했어요. 다른 모델을 골라 보세요.');
+    throw new Error('Gemini 오류: '+m)}
+  const parts=j.candidates?.[0]?.content?.parts||[],p=parts.find(x=>x.inlineData||x.inline_data);
+  const d=p?.inlineData||p?.inline_data;
+  if(!d){const why=j.candidates?.[0]?.finishReason||j.promptFeedback?.blockReason||'';throw new Error('그림이 오지 않았어요'+(why?' ('+why+')':'')+'. 다시 눌러 보세요.')}
+  return {data:d.data,mime:d.mimeType||d.mime_type||'image/png'};
+}
+const loadImg=(d)=>new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=no;i.src=`data:${d.mime};base64,${d.data}`});
+
+// 흰 배경 지우기: 가장자리부터 이어진 흰색만 투명하게 + 흰 스티커 테두리
+function sticker(img){
+  const W=img.naturalWidth,H=img.naturalHeight,c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');x.drawImage(img,0,0);
+  const id=x.getImageData(0,0,W,H),d=id.data,seen=new Uint8Array(W*H),q=new Int32Array(W*H);let h=0,t=0;
+  const white=i=>{const r=d[i*4],g=d[i*4+1],b=d[i*4+2];return r>228&&g>228&&b>228&&Math.max(r,g,b)-Math.min(r,g,b)<22};
+  const push=i=>{if(!seen[i]&&white(i)){seen[i]=1;q[t++]=i}};
+  for(let i=0;i<W;i++){push(i);push((H-1)*W+i)}for(let j=0;j<H;j++){push(j*W);push(j*W+W-1)}
+  while(h<t){const i=q[h++],px=i%W,py=(i/W)|0;if(px>0)push(i-1);if(px<W-1)push(i+1);if(py>0)push(i-W);if(py<H-1)push(i+W)}
+  for(let i=0;i<W*H;i++)if(seen[i])d[i*4+3]=0;
+  // 경계 1픽셀 부드럽게
+  for(let i=W;i<W*H-W;i++)if(!seen[i]&&(seen[i-1]||seen[i+1]||seen[i-W]||seen[i+W])){const r=d[i*4],g=d[i*4+1],b=d[i*4+2];if(r>200&&g>200&&b>200)d[i*4+3]=110}
+  x.putImageData(id,0,0);
+  const pad=Math.round(W*.04),o=document.createElement('canvas');o.width=W+pad*2;o.height=H+pad*2;const ox=o.getContext('2d');
+  const s=document.createElement('canvas');s.width=W;s.height=H;const sx=s.getContext('2d');sx.drawImage(c,0,0);sx.globalCompositeOperation='source-in';sx.fillStyle='#fff';sx.fillRect(0,0,W,H);
+  const R=Math.max(4,W*.018);ox.save();ox.shadowColor='rgba(0,0,0,.25)';ox.shadowBlur=W*.015;ox.shadowOffsetY=W*.006;
+  for(let k=0;k<24;k++){const a=k*Math.PI/12;ox.drawImage(s,pad+Math.cos(a)*R,pad+Math.sin(a)*R)}ox.restore();
+  for(let k=0;k<16;k++){const a=k*Math.PI/8;ox.drawImage(s,pad+Math.cos(a)*R*.5,pad+Math.sin(a)*R*.5)}
+  ox.drawImage(c,pad,pad);return o;
+}
+async function finish(d){const img=await loadImg(d);if(!$('cutBg').checked)return img;return sticker(img)}
+const urlOf=el=>el instanceof HTMLCanvasElement?el.toDataURL('image/png'):el.src;
+const show=(box,el)=>{const v=el instanceof HTMLCanvasElement?el:Object.assign(new Image(),{src:el.src});v.alt='';box.replaceChildren(v)};
+
+$('baseBtn').onclick=async()=>{
+  if(!photo){status('먼저 2번에서 사진을 골라 주세요.');return}
+  $('baseBtn').disabled=true;$('baseBox').innerHTML='<div class="spin"></div>';status('캐릭터를 그리는 중… 보통 10~30초 걸려요');
+  try{
+    base=await gen(BASE(),photo,photoMime);let img=await loadImg(base);show($('baseBox'),img);
+    if($('fix').checked){status('주름 지우고 눈 키우는 중… 10~30초 더 걸려요');base=await gen(FIX(),base.data,base.mime);img=await loadImg(base);show($('baseBox'),img)}
+    $('baseDl').hidden=false;$('baseDl').href=img.src;$('baseDl').download='캐릭터.png';
+    $('setBtn').disabled=false;status('캐릭터가 나왔어요. 마음에 들면 아래에서 표정 8종을 만드세요. 아니면 다시 눌러요.');
+  }catch(e){$('baseBox').innerHTML='';status(e.message)}
+  finally{$('baseBtn').disabled=false}
+};
+
+function drawGrid(){
+  $('grid').innerHTML=SET.map((s,i)=>`<div class="tile"><b>${s.name}</b><div class="pic" id="p${i}"></div>
+  <textarea id="d${i}" aria-label="${s.name} 표정 설명" style="min-height:64px;font-size:14px"></textarea>
+  <div class="row"><button id="r${i}">다시</button><a class="file" id="a${i}" hidden>저장</a></div></div>`).join('');
+  SET.forEach((s,i)=>{$('d'+i).value=s.desc;$('d'+i).oninput=e=>s.desc=e.target.value;$('r'+i).onclick=()=>one(i);paint(i)});
+}
+function paint(i){
+  const s=SET[i],box=$('p'+i);
+  if(s.busy)box.innerHTML='<div class="spin"></div>';
+  else if(s.img){show(box,s.img);const a=$('a'+i);a.hidden=false;a.href=urlOf(s.img);a.download=`이모티콘-${i+1}-${s.name}.png`}
+  else box.textContent=s.err||'아직 없어요';
+  $('r'+i).disabled=s.busy||!base;
+}
+async function one(i){
+  const s=SET[i];if(!base||s.busy)return;s.busy=true;s.err='';paint(i);
+  try{s.raw=await gen(EXPR(s.desc),base.data,base.mime);s.img=await finish(s.raw)}catch(e){s.err=e.message}
+  s.busy=false;paint(i);$('sheetBtn').disabled=!SET.some(x=>x.img);
+}
+$('setBtn').onclick=async()=>{
+  $('setBtn').disabled=true;let next=0;
+  const worker=async()=>{while(next<SET.length)await one(next++)};
+  await Promise.all([worker(),worker(),worker()]);  // 3장씩 동시에
+  $('setBtn').disabled=false;
+};
+$('cutBg').onchange=async()=>{for(let i=0;i<SET.length;i++)if(SET[i].raw){SET[i].img=await finish(SET[i].raw);paint(i)}};
+$('sheetBtn').onclick=()=>{
+  const n=360,g=16,c=document.createElement('canvas');c.width=n*4+g*5;c.height=n*2+g*3;const x=c.getContext('2d');
+  SET.forEach((s,i)=>{if(!s.img)return;const w=s.img.width||s.img.naturalWidth,h=s.img.height||s.img.naturalHeight,k=n/Math.max(w,h);
+    x.drawImage(s.img,g+(i%4)*(n+g)+(n-w*k)/2,g+Math.floor(i/4)*(n+g)+(n-h*k)/2,w*k,h*k)});
+  const a=document.createElement('a');a.href=c.toDataURL('image/png');a.download='이모티콘-세트.png';a.click();
+};
+drawGrid();
+}
+</script>
+</body>
+</html>

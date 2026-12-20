@@ -1,0 +1,16 @@
+{
+  "name": "내 이모티콘",
+  "short_name": "내 이모티콘",
+  "description": "내 사진으로 나를 닮은 이모티콘 캐릭터와 과장 표정 세트를 만들어요.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#ffd93b",
+  "theme_color": "#ffd93b",
+  "lang": "ko",
+  "icons": [
+    {"src": "icon-192.png", "sizes": "192x192", "type": "image/png"},
+    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png"},
+    {"src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ]
+}
